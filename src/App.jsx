@@ -42,7 +42,7 @@ function calcEstate({ totalAssets, totalDebts, wasiyyahAmount, family }) {
     fatherAlive, motherAlive,
     numHusbands, numWives,
     numSons, numDaughters,
-    numMaternalSiblings, numPaternalSiblings, numFullSiblings,
+    numMaternalSiblings, numFullBrothers, numFullSisters, numPaternalBrothers, numPaternalSisters,
   } = family;
 
   const hasChildren = numSons > 0 || numDaughters > 0;
@@ -115,18 +115,40 @@ function calcEstate({ totalAssets, totalDebts, wasiyyahAmount, family }) {
         heirs.push({ key: `mSib_${i}`, label: `Maternal Sibling ${numMaternalSiblings > 1 ? i + 1 : ""}`.trim(), fraction: totalFrac / numMaternalSiblings, count: 1, color: COLORS.mSibling });
       }
     }
-    // Full / Paternal siblings (asabah or fixed)
-    const agnateCount = numFullSiblings + numPaternalSiblings;
-    if (agnateCount > 0) {
-      // If only sisters: fixed fractions; if brothers present: residue
-      const hasBrothers = numFullSiblings > 0 || numPaternalSiblings > 0;
-      // Simplified: treat all full+paternal together as residue group (asabah)
-      const totalUnits = agnateCount; // equal shares (simplified — in full fiqh brothers=2, sisters=1 but PRD says standard math)
-      for (let i = 0; i < numFullSiblings; i++) {
-        heirs.push({ key: `fSib_${i}`, label: `Full Sibling ${numFullSiblings > 1 ? i + 1 : ""}`.trim(), fraction: null, residue: true, residueUnits: 1, totalUnits: agnateCount, groupKey: "agnateSiblings", color: COLORS.fSibling });
+    
+    // Full Siblings
+    if (numFullBrothers > 0) {
+      // Asabah
+      const totalUnits = numFullBrothers * 2 + numFullSisters * 1;
+      for (let i = 0; i < numFullBrothers; i++) {
+        heirs.push({ key: `fBro_${i}`, label: `Full Brother ${numFullBrothers > 1 ? i + 1 : ""}`.trim(), fraction: null, residue: true, residueUnits: 2, totalUnits, groupKey: "fullSiblings", color: COLORS.fSibling });
       }
-      for (let i = 0; i < numPaternalSiblings; i++) {
-        heirs.push({ key: `pSib_${i}`, label: `Paternal Sibling ${numPaternalSiblings > 1 ? i + 1 : ""}`.trim(), fraction: null, residue: true, residueUnits: 1, totalUnits: agnateCount, groupKey: "agnateSiblings", color: COLORS.pSibling });
+      for (let i = 0; i < numFullSisters; i++) {
+        heirs.push({ key: `fSis_${i}`, label: `Full Sister ${numFullSisters > 1 ? i + 1 : ""}`.trim(), fraction: null, residue: true, residueUnits: 1, totalUnits, groupKey: "fullSiblings", color: COLORS.fSibling });
+      }
+    } else if (numFullSisters > 0) {
+      // Fixed fractions
+      const totalFrac = numFullSisters === 1 ? 1 / 2 : 2 / 3;
+      for (let i = 0; i < numFullSisters; i++) {
+        heirs.push({ key: `fSis_${i}`, label: `Full Sister ${numFullSisters > 1 ? i + 1 : ""}`.trim(), fraction: totalFrac / numFullSisters, count: 1, color: COLORS.fSibling });
+      }
+    }
+
+    // Paternal Siblings (only if no full siblings)
+    if (numFullBrothers === 0 && numFullSisters === 0) {
+      if (numPaternalBrothers > 0) {
+        const totalUnits = numPaternalBrothers * 2 + numPaternalSisters * 1;
+        for (let i = 0; i < numPaternalBrothers; i++) {
+          heirs.push({ key: `pBro_${i}`, label: `Paternal Brother ${numPaternalBrothers > 1 ? i + 1 : ""}`.trim(), fraction: null, residue: true, residueUnits: 2, totalUnits, groupKey: "patSiblings", color: COLORS.pSibling });
+        }
+        for (let i = 0; i < numPaternalSisters; i++) {
+          heirs.push({ key: `pSis_${i}`, label: `Paternal Sister ${numPaternalSisters > 1 ? i + 1 : ""}`.trim(), fraction: null, residue: true, residueUnits: 1, totalUnits, groupKey: "patSiblings", color: COLORS.pSibling });
+        }
+      } else if (numPaternalSisters > 0) {
+        const totalFrac = numPaternalSisters === 1 ? 1 / 2 : 2 / 3;
+        for (let i = 0; i < numPaternalSisters; i++) {
+          heirs.push({ key: `pSis_${i}`, label: `Paternal Sister ${numPaternalSisters > 1 ? i + 1 : ""}`.trim(), fraction: totalFrac / numPaternalSisters, count: 1, color: COLORS.pSibling });
+        }
       }
     }
   }
@@ -139,7 +161,7 @@ function calcEstate({ totalAssets, totalDebts, wasiyyahAmount, family }) {
   // Assign residue
   heirs = heirs.map(h => {
     if (!h.residue) return h;
-    if (h.groupKey === "children" || h.groupKey === "agnateSiblings") {
+    if (h.groupKey === "children" || h.groupKey === "fullSiblings" || h.groupKey === "patSiblings") {
       return { ...h, fraction: (residuePool * h.residueUnits) / h.totalUnits };
     }
     // Father gets all residue
@@ -360,14 +382,16 @@ export default function App() {
   const [numSons, setNumSons] = useState(2);
   const [numDaughters, setNumDaughters] = useState(1);
   const [numMaternalSiblings, setNumMaternalSiblings] = useState(0);
-  const [numPaternalSiblings, setNumPaternalSiblings] = useState(0);
-  const [numFullSiblings, setNumFullSiblings] = useState(0);
+  const [numFullBrothers, setNumFullBrothers] = useState(0);
+  const [numFullSisters, setNumFullSisters] = useState(0);
+  const [numPaternalBrothers, setNumPaternalBrothers] = useState(0);
+  const [numPaternalSisters, setNumPaternalSisters] = useState(0);
 
   const hasChildren = numSons > 0 || numDaughters > 0;
   const hasParents = fatherAlive || motherAlive;
   const showSiblings = !hasChildren && !fatherAlive;
 
-  const family = { fatherAlive, motherAlive, numHusbands, numWives, numSons, numDaughters, numMaternalSiblings: showSiblings ? numMaternalSiblings : 0, numPaternalSiblings: showSiblings ? numPaternalSiblings : 0, numFullSiblings: showSiblings ? numFullSiblings : 0 };
+  const family = { fatherAlive, motherAlive, numHusbands, numWives, numSons, numDaughters, numMaternalSiblings: showSiblings ? numMaternalSiblings : 0, numFullBrothers: showSiblings ? numFullBrothers : 0, numFullSisters: showSiblings ? numFullSisters : 0, numPaternalBrothers: showSiblings ? numPaternalBrothers : 0, numPaternalSisters: showSiblings ? numPaternalSisters : 0 };
   const result = calcEstate({ totalAssets, totalDebts, wasiyyahAmount, family });
   const cs = CURRENCY_SYMBOLS[currency] || "$";
 
@@ -378,7 +402,7 @@ export default function App() {
     setTotalAssets(500000); setTotalDebts(50000); setWasiyyahAmount(0);
     setFatherAlive(false); setMotherAlive(false);
     setNumHusbands(0); setNumWives(1); setNumSons(2); setNumDaughters(1);
-    setNumMaternalSiblings(0); setNumPaternalSiblings(0); setNumFullSiblings(0);
+    setNumMaternalSiblings(0); setNumFullBrothers(0); setNumFullSisters(0); setNumPaternalBrothers(0); setNumPaternalSisters(0);
   };
 
   // Pie data
@@ -435,8 +459,8 @@ export default function App() {
         .recharts-tooltip-wrapper { z-index: 100; }
         @media (max-width: 768px) {
           .layout { flex-direction: column !important; }
-          .viz-panel { position: sticky !important; bottom: 0 !important; top: auto !important; max-height: 44vh !important; border-top: 2px solid var(--border) !important; border-radius: 0 !important; overflow-y: auto; }
-          .input-panel { padding-bottom: 200px !important; }
+          .viz-panel { position: fixed !important; bottom: 0 !important; top: auto !important; width: 100% !important; max-height: 50vh !important; border-top: 2px solid var(--border) !important; border-radius: 24px 24px 0 0 !important; overflow-y: auto; padding-top: 16px !important; box-shadow: 0 -10px 40px rgba(0,0,0,0.15) !important; z-index: 100 !important; }
+          .input-panel { flex: none !important; width: 100% !important; padding: 20px 20px 52vh !important; border-right: none !important; }
         }
       `}</style>
 
@@ -509,8 +533,16 @@ export default function App() {
             {showSiblings && (
               <Section title="Siblings" subtitle="Only applicable when there are no children and no father (Kalalah)">
                 <DropRow label="Maternal Siblings" value={numMaternalSiblings} onChange={setNumMaternalSiblings} max={10} />
-                <DropRow label="Full Siblings" value={numFullSiblings} onChange={setNumFullSiblings} max={10} />
-                <DropRow label="Paternal Siblings" value={numPaternalSiblings} onChange={setNumPaternalSiblings} max={10} />
+                <div style={{ padding: "10px 0", borderTop: "1px dashed var(--border)", marginTop: 8 }}>
+                  <DropRow label="Full Brothers" value={numFullBrothers} onChange={setNumFullBrothers} max={10} />
+                  <DropRow label="Full Sisters" value={numFullSisters} onChange={setNumFullSisters} max={10} />
+                </div>
+                {numFullBrothers === 0 && numFullSisters === 0 && (
+                  <div style={{ padding: "10px 0", borderTop: "1px dashed var(--border)" }}>
+                    <DropRow label="Paternal Brothers" value={numPaternalBrothers} onChange={setNumPaternalBrothers} max={10} />
+                    <DropRow label="Paternal Sisters" value={numPaternalSisters} onChange={setNumPaternalSisters} max={10} />
+                  </div>
+                )}
               </Section>
             )}
 
