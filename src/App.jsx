@@ -47,7 +47,7 @@ function calcEstate({ totalAssets, totalDebts, wasiyyahAmount, family }) {
 
   const hasChildren = numSons > 0 || numDaughters > 0;
   const hasParents = fatherAlive || motherAlive;
-  const hasSiblings = numMaternalSiblings > 0 || numPaternalSiblings > 0 || numFullSiblings > 0;
+  const hasSiblings = numMaternalSiblings > 0 || numFullBrothers > 0 || numFullSisters > 0 || numPaternalBrothers > 0 || numPaternalSisters > 0;
 
   // Build heirs with fractions
   let heirs = [];
